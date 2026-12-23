@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>校园二手书智能推荐</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">📚 校园二手书智能推荐</div>
+    <div class="subtitle">基于内容推荐 · 大语言模型 + 离线回退</div>
+  </header>
+
+  <main class="wrap">
+    <form class="search-row" id="form">
+      <input id="input" type="text" placeholder="描述你想要的书，如：考研数学复习书 / 科幻小说 / Python 入门…" autocomplete="off" />
+      <button type="submit" id="btn">推荐</button>
+    </form>
+
+    <div class="chips" id="chips"></div>
+
+    <div class="reason" id="reason"></div>
+    <div class="cards" id="cards"></div>
+    <div class="hint">未配置大模型 API 时，使用离线内容推荐模式</div>
+  </main>
+
+  <script>
+    const form = document.getElementById('form');
+    const input = document.getElementById('input');
+    const btn = document.getElementById('btn');
+    const chips = document.getElementById('chips');
+    const reason = document.getElementById('reason');
+    const cards = document.getElementById('cards');
+
+    function renderBooks(books) {
+      cards.innerHTML = '';
+      books.forEach(b => {
+        const c = document.createElement('div');
+        c.className = 'card';
+        c.innerHTML =
+          '<div class="c-title">' + b.title + '</div>' +
+          '<div class="c-meta">' + b.author + ' · ' + b.category + '</div>' +
+          '<div class="c-tags">' + (b.tags || '').split(' ').map(t => '<span>' + t + '</span>').join('') + '</div>' +
+          '<div class="c-foot"><span class="price">' + b.price + '</span><span class="cond">' + b.condition + '</span></div>';
+        cards.appendChild(c);
+      });
+    }
+
+    async function recommend(text) {
+      text = (text || input.value).trim();
+      if (!text) return;
+      input.value = '';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/recommend', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text })
+        });
+        const data = await res.json();
+        reason.textContent = data.reason || '';
+        renderBooks(data.books || []);
+      } catch (e) {
+        reason.textContent = '请求失败，请确认服务已启动。';
+        cards.innerHTML = '';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    form.addEventListener('submit', e => { e.preventDefault(); recommend(); });
+
+    async function loadChips() {
+      try {
+        const res = await fetch('/api/categories');
+        const data = await res.json();
+        (data.categories || []).forEach(cat => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'chip';
+          chip.textContent = cat;
+          chip.addEventListener('click', () => recommend(cat + '类书籍'));
+          chips.appendChild(chip);
+        });
+      } catch (e) {}
+    }
+    loadChips();
+  </script>
+</body>
+</html>
